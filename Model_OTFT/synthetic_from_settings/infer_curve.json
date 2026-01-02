@@ -1,0 +1,16 @@
+[
+  {
+    "csv_path": "C:\\Users\\rodri\\OneDrive - UFPE\\Área de Trabalho\\TCC implementation\\Model_OTFT\\datas\\Org1\\tipo p\\transfer-50V.csv",
+    "fixed_voltage_simulated": -50.0,
+    "params": {
+      "VTHO": 8.57,
+      "DELTA": 0.0123,
+      "N": 108.0,
+      "L": 3.18,
+      "LAMBDA": 1490.0,
+      "VGCRIT": 32.3,
+      "JTH": 0.097,
+      "RS": 1.0
+    }
+  }
+]

@@ -1,0 +1,33 @@
+[
+  {
+    "npz_path": "synthetic_from_settings\\Org1\\tipo_p\\transfer\\transfer-neg8V_synth_000.npz",
+    "csv_path": "synthetic_from_settings\\Org1\\tipo_p\\transfer\\transfer-neg8V_synth_000.csv",
+    "fixed_voltage_simulated": -8.0,
+    "params": {
+      "VTHO": 8.57,
+      "DELTA": 0.0123,
+      "N": 108.0,
+      "L": 3.18,
+      "LAMBDA": 1490.0,
+      "VGCRIT": 32.3,
+      "JTH": 0.097,
+      "RS": 1.0
+    }
+  },
+  
+  {
+    "npz_path": "synthetic_from_settings\\Org1\\tipo_p\\transfer\\transfer-neg74V_synth_003.npz",
+    "csv_path": "synthetic_from_settings\\Org1\\tipo_p\\transfer\\transfer-neg74V_synth_003.csv",
+    "fixed_voltage_simulated": -74.0,
+    "params": {
+      "VTHO": 8.57,
+      "DELTA": 0.0123,
+      "N": 108.0,
+      "L": 3.18,
+      "LAMBDA": 1490.0,
+      "VGCRIT": 32.3,
+      "JTH": 0.097,
+      "RS": 1.0
+    }
+  }
+]

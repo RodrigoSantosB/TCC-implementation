@@ -1,0 +1,150 @@
+# CHAT_OTFT — Registro de Análise e Depuração
+Data: 2025-11-05
+
+Este documento consolida a conversa e a análise técnica realizada para investigar por que a curva “Model OVSED” aparece quase linear/plana e não ajusta os dados experimentais em `inputs_experiments.json`.
+
+---
+
+## Objetivo
+- Diagnosticar por que “Model OVSED” apresenta comportamento quase linear/plano na comparação com dados experimentais.
+- Verificar leitura de JSON, inicialização do modelo, função `calc_model`, pré-processamento/normalização, otimização/ajuste e plotagem.
+- Examinar todos os arquivos `.py` do diretório `modules_otft` e fluxos auxiliares.
+
+---
+
+## Estrutura Relevante do Projeto
+- `modules_otft/_utils.py`: parsing de configurações, criação de modelos, utilitários.
+- `modules_otft/_read_data.py`: leitura de dados (puro/interpolado), agrupamento e instanciamento de modelos.
+- `modules_otft/_model.py`: classe `TFTModel` com a lógica física e `calc_model`.
+- `modules_otft/_grafics.py`: função `plot_vgs_vds` para plotar modelos e dados experimentais.
+- `modules_otft/_optmization.py` e `_mlp_optimization.py`: otimização/MLP (auxiliar).
+- `inputs/*.json`: arquivos de entrada, incluindo `inputs_experiments.json`.
+
+---
+
+## Fluxo de Dados e Lógica de Plotagem
+- Leitura de configurações:
+  - `get_type_plot`: ‘log’ para ‘logarithmic’/‘log’; ‘linear’ caso contrário.
+  - `get_load_voltages`: usa `eval` para transformar string em lista (frágil).
+  - `get_transistor_type`: ‘nFET’ → `1`, outros → `-1`.
+- Leitura dos dados experimentais:
+  - `read_pure_data`/`read_interpoll_datas`:
+    - Transferência/log: armazena `log10(|Id|)` sem reescala por `current_typic/scale_transfer`.
+    - Transferência/linear: reescala por `(scale_transfer/current_typic)` e força sinal negativo.
+    - Saída: sempre linear no eixo Y e reescala por `(scale_output/current_typic)`.
+    - Normaliza número de pontos (corta/preenche por pad) e empilha em matrizes `Vv` e `Id`.
+- Criação das instâncias do modelo:
+  - `create_models_datas` instancia `TFTModel` por curva com:
+    - `tensions[i]`, `n_points`, `type_curve_plot`, `current_typic`, `scale_factor` (transfer), `idleak` (constante ou por curva), `type_data` (0 transf., 1 saída), largura `w`, resistência série `res`, corrente de transporte `curr`, tipo `tp_tst`.
+    - Chama `calc_model(Vv[:, i], *parameters)` e coleta saídas em `Model_data`.
+- Cálculo dentro do modelo (`TFTModel.calc_model`):
+  - Monta `Vd` e `Vg` via `_calc_vd_vg`.
+  - `Vs` e `Vb` assumidos `0`; `dir = TYPE * sign(Vd − Vs)`.
+  - `Vgs = max(TYPE*(Vg − Vs), TYPE*(Vg − Vd))` (ver seção de problemas).
+  - `Vtp = Vtho + Delta * Vds`; `qtot = log(1 + exp((Vgs − Vtp)/(N*PHIT)))`.
+  - `Fsat` calculado com dependência de `Lambda`/`Vcrit` (usa `np.nan_to_num` para NaN).
+  - `Jfree = Jth * qtot**L`; `Idx = Idleak + W * Jfree * Fsat`.
+  - Itera correção com resistências série `Rs`/`Rd` até convergência (máx. 500 iterações).
+  - Saída:
+    - `type_curve == 'log'`:
+      - Transferência: salva `log10(Idx)` (vetor).
+      - Saída: salva `Idx/current_typic` (linear).
+    - `type_curve == 'linear'`:
+      - Ambas: salva `Idx/current_typic` com sinal ajustado para `nFET/pFET`.
+- Plotagem (`plot_vgs_vds`):
+  - Transferência/log:
+    - Converte `y_data = 10**(dados)` e usa `yaxis.type = 'log'`.
+    - “Model OVSED” tracejado, “Model OPT” sólido.
+  - Saída: y-axis sempre linear.
+
+---
+
+## Observações do Gráfico
+- Pontos experimentais (azul/vermelho) variam fortemente com VGS.
+- Linhas “Model OVSED” (tracejadas) praticamente horizontais perto de zero (y → 0), indicando `Idx` muito pequeno e quase constante.
+
+---
+
+## Achados e Causas Prováveis
+1) Idx muito pequeno e quase constante:
+   - `Jth` baixo, `L` alto, `Fsat` pequeno/constante → `log10(Idx)` muito negativo e `10**(log10(Idx)) ≈ 0` no gráfico log.
+   - `Idleak` zerado em determinadas curvas (saídas quando `idleak` é lista) reduz offset e achata a curva.
+
+2) Definição de Vgs não convencional:
+   - `_calc_vgs_or_vbs`: `Vgs = max(TYPE*(Vg − Vs), TYPE*(Vg − Vd))`.
+   - Em `pFET` com `Vg` negativo, pode gerar `Vgs` positivo/quase constante, achatando `theta/qtot/Jfree`.
+
+3) Fsat quase constante:
+   - `_fsat_calculation` com fallback de NaN para `Lambda` pode produzir `Fsat` similar em condições específicas.
+
+4) Inconsistência de escalas:
+   - Transferência/log: exp usa `log10(|Id|)` sem reescala; modelo usa `log10(Idx)`. Se unidades diferirem (`current_typic/scale_factor` vs exp), magnitude pode mascarar forma.
+
+5) Fragilidade na formação de matriz:
+   - `_creat_matrix` cria matriz apenas quando `V.size > 99`; abaixo disso vira lista, e indexações `[:, i]` podem falhar.
+
+6) Resistência série:
+   - `resistance_scale` alta pode prender laço de correção e manter `Vdsi/Vgsi` baixos.
+
+7) Parsing via `eval`:
+   - `get_load_voltages` e filtros dependem de `eval`; formatações inesperadas no JSON causam erros silenciosos.
+
+8) Bug `get_transistor_width`:
+   - Assinatura `def get_transistor_width(settigs)` usa `settings` dentro; pode quebrar ou retornar default sem controle.
+
+---
+
+## Recomendações
+- Parâmetros/Unidades:
+  - Validar `current_typic`, `experimental_data_scale_transfer`, `experimental_data_scale_output`, `resistance_scale`, `curr_carry`.
+- Vgs:
+  - Testar `Vgs = TYPE*(Vg − Vs)` (sem `max`) e avaliar curva.
+- Idleak:
+  - Garantir `Idleak > 0` nas curvas de transferência; revisar mapeamento quando for lista.
+- Fsat:
+  - Revisar fórmula/domínios e evitar fallback que torna `Fsat` constante; instrumentar `eta/ll/Fsat`.
+- Resistência série:
+  - Reduzir `resistance_scale` e observar convergência.
+- Parsing seguro:
+  - Substituir `eval` por parsing JSON/estruturas nativas.
+- Bug `get_transistor_width`:
+  - Corrigir assinatura para `def get_transistor_width(settings)`.
+
+---
+
+## Testes Sugeridos
+- Instrumentar `calc_model`:
+  - Logar min/máx/média de `Vgs`, `Vtp`, `theta`, `qtot`, `Fsat`, `Jfree`, `Idx`.
+- Sensibilidade:
+  - Variar `Jth` e `Idleak`; reduzir `Rs/Rd`.
+- Vgs alternativo:
+  - Comparar saída com `Vgs = TYPE*(Vg − Vs)`.
+
+---
+
+## Detalhes por Arquivo
+- `_model.py`:
+  - `_calc_vgs_or_vbs`: possível causa de achatamento.
+  - `_fsat_calculation`: fallback de NaN para `Lambda`.
+  - `calc_model`: tratamento distinto ‘log’/‘linear’ consistente com plot.
+- `_read_data.py`:
+  - `read_pure_data`: transferência/log sem reescala; saída linear reescalada.
+  - `create_models_datas`: `idleak=0` em saídas quando `idleak` é lista; transferência usa `idleak[i]`.
+- `_grafics.py`:
+  - Transferência/log: convertendo com `10**` e eixo `log`.
+- `_utils.py`:
+  - `get_transistor_width(settigs)` bug de parâmetro.
+  - `get_load_voltages` e filtros usam `eval`.
+
+---
+
+## Ações Propostas de Correção (resumo)
+- Corrigir `get_transistor_width(settings)`.
+- Remover `eval` de parsing (usar listas JSON nativas).
+- Opcional: ajustar `_calc_vgs_or_vbs` para `Vgs = TYPE*(Vg − Vs)` para testes A/B.
+- Adicionar logs em `calc_model` para diagnosticar `Idx` pequeno/constante.
+
+---
+
+## Nota Final
+A aparência “reta” da “Model OVSED” no eixo log é consistente com correntes calculadas muito pequenas e quase constantes. A combinação de parâmetros físicos, definição de Vgs, tratamento de Fsat e coerência de escalas é a principal suspeita. Os passos acima devem ajudar a recuperar a forma esperada da curva e alinhar o modelo com os dados experimentais.

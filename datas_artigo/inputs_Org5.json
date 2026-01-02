@@ -1,0 +1,71 @@
+[{
+    "path"                              : "C:\\Users\\rodri\\OneDrive - UFPE\\Área de Trabalho\\TCC implementation\\Model_OTFT\\datas\\experiments",
+    "experimental_data_scale_transfer"  : "A",
+    "experimental_data_scale_output"    : "uA",
+    "current_typic"                     : "uA",
+    "loaded_voltages"                   : "-0.1, -2, -0.8, -1.4, -2",
+    "curves_transfer"                   : 2,
+    "type_curve_plot"                   : "logarithmic",
+    "type_read_data_exp"                : "read original data",
+    "shift_volt_data"                   : "",
+    "select_files"                      : ""
+    
+},
+
+{
+    "resistance_scale"                  : "1e4",
+    "current_carry"                     : "1e-6",
+    "with_transistor"                   : "0.1",
+    "type_of_transistor"                : "pFET",
+    
+    "loaded_parameters"                 : { "VTHO"  : 0.8, 
+                                            "DELTA" : 0,
+                                            "N"     : 2,  
+                                            "L"     : 2,   
+                                            "LAMBDA": 1000,
+                                            "VGCRIT": 3,   
+                                            "JTH"   :4,
+                                            "RS"    :0
+                                            },
+
+    "idleak_mode"                       : "more than one value idleak",
+    "loaded_idleak"                     : "1e-12, 10e-12"
+},
+
+{
+    "image_size_width"                  : null,
+    "image_size_height"                 : null,
+    
+    "upper_bounds": {
+        "ub_VTHO"   : 2.0,
+        "ub_DELTA"  : 2.0,
+        "ub_N"      : 130,
+        "ub_L"      : 4.1,
+        "ub_LAMBDA" : 10000,
+        "ub_VGCRIT" : 80,
+        "ub_JTH"    : 10,
+        "ub_RS"     : 360
+    },
+    
+    "lower_bounds": {
+        "lb_VTHO"   : 0.1,
+        "lb_DELTA"  : 0,
+        "lb_N"      : 1,
+        "lb_L"      : 1,
+        "lb_LAMBDA" : 100,
+        "lb_VGCRIT" : 1,
+        "lb_JTH"    : 0,
+        "lb_RS"     : 0
+    },    
+    
+    "default_bounds"                    :  "no",
+    "optimization_method"               :  "trf",
+    "tolerance_factor"                  :  "4e-7",
+    "max_iterations"                    :  "1000",
+    
+    "load_mlp_model"                    :  true,
+    "save_mlp_model"                    :  true,
+    "mlp_model_path"                    :  null
+}
+
+]
